@@ -27,7 +27,10 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<N
 export async function PATCH(req: NextRequest): Promise<NextResponse<ApiResponse<NewsArticle>>> {
     const { id, title, summary, content, cover_url, published_at } = await req.json();
     if (!id) return apiError('id required', 400);
-    const existing = await getNewsById(Number(id));
+    const newsId = Number(id);
+
+    if (!Number.isInteger(newsId)) return apiError('id required', 400);
+    const existing = await getNewsById(newsId);
     if (!existing) return apiError('Not found', 404);
 
     const updated = await updateNews({

@@ -8,7 +8,10 @@ const MAX_SIZE = 5 * 1024 * 1024;
 
 export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse<ApiResponse<{ url: string }>>> {
     const { id } = await props.params;
-    const post = await getNewsById(Number(id));
+    const newsId = Number(id);
+
+    if (!Number.isInteger(newsId)) return NextResponse.json({ success: false, error: 'Not found', timestamp: new Date() }, { status: 404 });
+    const post = await getNewsById(newsId);
     if (!post) return NextResponse.json({ success: false, error: 'Not found', timestamp: new Date() }, { status: 404 });
 
     const formData = await req.formData();
@@ -32,7 +35,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
 export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse<ApiResponse<{ success: boolean }>>> {
     const { id } = await props.params;
-    const post = await getNewsById(Number(id));
+    const newsId = Number(id);
+    // Non-finite / non-integer route ids (e.g. Number('abc') === NaN) resolve to
+    // a local 404 rather than reaching the data layer.
+    if (!Number.isInteger(newsId)) return NextResponse.json({ success: false, error: 'Not found', timestamp: new Date() }, { status: 404 });
+    const post = await getNewsById(newsId);
     if (!post) return NextResponse.json({ success: false, error: 'Not found', timestamp: new Date() }, { status: 404 });
 
     if (post.coverUrl) {

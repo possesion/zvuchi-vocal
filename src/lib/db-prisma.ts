@@ -181,6 +181,8 @@ export async function getLatestNews(limit = 5): Promise<NewsArticle[]> {
 }
 
 export async function getNewsById(id: number): Promise<NewsArticle | undefined> {
+  if (!Number.isInteger(id)) return undefined;
+
   const prisma = getPrisma();
   const news = await prisma.news.findUnique({
     where: { id },

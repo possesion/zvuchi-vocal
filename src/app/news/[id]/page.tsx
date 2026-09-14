@@ -46,6 +46,8 @@ export async function generateMetadata({ params }: WikiTermPageProps) {
 export default async function NewsArticlePage({ params }: WikiTermPageProps) {
     const { id } = await params;
     const newsId = Number(decodeURIComponent(id));
+
+    if (!Number.isInteger(newsId)) notFound();
     const news = await getNewsById(newsId);
     if (!news) notFound();
     await incrementNewsViews(newsId);
