@@ -1,12 +1,48 @@
 'use client'
 
 import { useState } from 'react'
-import * as Sentry from '@sentry/nextjs'
 import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { ROLE_LABELS, ROLE_COLORS } from '@/lib/roles'
 import { UserRole, AppUser } from '@/lib/types'
+import { endpoints } from '@/lib/api-endpoints'
+import { useApiMutation } from '@/lib/api-mutations'
 import { USER_FIELDS } from './constants'
+
+interface RoleSelectProps {
+    userId: number
+    role: UserRole
+    onChanged: () => void
+}
+
+// Per-row компонент: собственный ключ мутации endpoints.user(id) для смены роли.
+function RoleSelect({ userId, role, onChanged }: RoleSelectProps) {
+    const { trigger, isMutating } = useApiMutation<{ role: UserRole }>(endpoints.user(userId), {
+        method: 'PATCH',
+    })
+
+    const handleChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+        try {
+            await trigger({ role: e.target.value as UserRole })
+            onChanged()
+        } catch {
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
+        }
+    }
+
+    return (
+        <select
+            value={role}
+            disabled={isMutating}
+            onChange={handleChange}
+            className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-white ring-1 ring-white/10 focus:outline-none focus:ring-purple-500 disabled:opacity-50"
+        >
+            <option value="client">Клиент</option>
+            <option value="manager">Менеджер</option>
+            <option value="admin">Администратор</option>
+        </select>
+    )
+}
 
 interface UsersTableProps {
     users: AppUser[]
@@ -15,39 +51,21 @@ interface UsersTableProps {
 
 export function UsersTable({ users, currentUserId }: UsersTableProps) {
     const router = useRouter()
-    const [loadingId, setLoadingId] = useState<number | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<{ id: number, email: string } | null>(null)
-    const [deleting, setDeleting] = useState(false)
 
-    const handleRoleChange = async (userId: number, role: UserRole) => {
-        setLoadingId(userId)
-        try {
-            const res = await fetch(`/api/v1/users/${userId}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ role }),
-            })
-            if (!res.ok) throw new Error('Ошибка при смене роли')
-            router.refresh()
-        } catch (err) {
-            Sentry.captureException(err, { extra: { context: 'users-table-role-change' } })
-        } finally {
-            setLoadingId(null)
-        }
-    }
+    const { trigger: deleteUser, isMutating: deleting } = useApiMutation(
+        deleteTarget ? endpoints.user(deleteTarget.id) : endpoints.users,
+        { method: 'DELETE' },
+    )
 
     const handleDelete = async () => {
         if (!deleteTarget) return
-        setDeleting(true)
         try {
-            const res = await fetch(`/api/v1/users/${deleteTarget.id}`, { method: 'DELETE' })
-            if (!res.ok) throw new Error('Ошибка при удалении')
+            await deleteUser()
             setDeleteTarget(null)
             router.refresh()
-        } catch (err) {
-            Sentry.captureException(err, { extra: { context: 'users-table-delete' } })
-        } finally {
-            setDeleting(false)
+        } catch {
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
         }
     }
 
@@ -63,7 +81,6 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
                     <tbody>
                         {users.map(({ id, createdAt, email, emailVerified, role }) => {
                             const currentUser = String(id) === currentUserId
-                            const isLoading = loadingId === id
 
                             return (
                                 <tr
@@ -77,16 +94,11 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
                                                 {ROLE_LABELS[role]}
                                             </span>
                                         ) : (
-                                            <select
-                                                value={role}
-                                                disabled={isLoading}
-                                                onChange={(e) => handleRoleChange(id, e.target.value as UserRole)}
-                                                className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-white ring-1 ring-white/10 focus:outline-none focus:ring-purple-500 disabled:opacity-50"
-                                            >
-                                                <option value="client">Клиент</option>
-                                                <option value="manager">Менеджер</option>
-                                                <option value="admin">Администратор</option>
-                                            </select>
+                                            <RoleSelect
+                                                userId={id}
+                                                role={role}
+                                                onChanged={() => router.refresh()}
+                                            />
                                         )}
                                     </td>
                                     <td className="px-4 py-3">

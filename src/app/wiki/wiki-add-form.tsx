@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { ImagePlus } from 'lucide-react';
 import { WikiTermForm, type WikiTermFormData } from '@/components/wiki/wiki-term-form';
-import type { WikiCategoryRow, Instructor } from '@/lib/types';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
+import { uploadFile } from '@/lib/api-client';
+import type { WikiCategoryRow, Instructor, WikiTermRow } from '@/lib/types';
 
 interface WikiAddFormProps {
     categories: WikiCategoryRow[];
@@ -15,7 +18,6 @@ interface WikiAddFormProps {
 export const WikiAddForm = ({ categories, instructors }: WikiAddFormProps) => {
     const router = useRouter();
     const [open, setOpen] = useState(false);
-    const [saving, setSaving] = useState(false);
     const [coverFile, setCoverFile] = useState<File | null>(null);
     const [coverPreview, setCoverPreview] = useState('');
     const coverInputRef = useRef<HTMLInputElement>(null);
@@ -26,6 +28,11 @@ export const WikiAddForm = ({ categories, instructors }: WikiAddFormProps) => {
         author: '',
     });
 
+    const { trigger: saveTerm, isMutating: saving } = useApiMutation<WikiTermFormData, WikiTermRow>(
+        endpoints.wiki,
+        { method: 'POST' },
+    );
+
     const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -35,19 +42,13 @@ export const WikiAddForm = ({ categories, instructors }: WikiAddFormProps) => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setSaving(true);
         try {
-            const res = await fetch('/api/v1/wiki', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(form),
-            });
-            const created = await res.json();
+            const created = await saveTerm(form);
 
-            if (coverFile && created.id) {
+            if (coverFile && created?.id) {
                 const form = new FormData();
                 form.append('file', coverFile);
-                await fetch(`/api/v1/wiki/${encodeURIComponent(created.id)}/cover`, { method: 'POST', body: form });
+                await uploadFile(endpoints.wikiCover(created.id), form);
             }
 
             setForm({ title: '', description: '', category: categories[0]?.id ?? '', author: '' });
@@ -55,8 +56,8 @@ export const WikiAddForm = ({ categories, instructors }: WikiAddFormProps) => {
             setCoverPreview('');
             setOpen(false);
             router.refresh();
-        } finally {
-            setSaving(false);
+        } catch {
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
         }
     };
 

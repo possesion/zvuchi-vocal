@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import * as Sentry from '@sentry/nextjs';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Check, X } from 'lucide-react';
@@ -13,10 +12,12 @@ import type { Instructor, WikiTermRow } from '@/lib/types';
 
 export interface InstructorEditFormProps {
     instructor: Instructor;
+    /** Все термины вики для выбора техник. Загружаются серверным родителем. */
+    wikiTerms: WikiTermRow[];
     onSaved: () => void;
 }
 
-export function InstructorEditForm({ instructor, onSaved }: InstructorEditFormProps) {
+export function InstructorEditForm({ instructor, wikiTerms, onSaved }: InstructorEditFormProps) {
     const { notify } = useUI();
 
     const {
@@ -43,28 +44,6 @@ export function InstructorEditForm({ instructor, onSaved }: InstructorEditFormPr
     });
 
     const [formTechniques, setFormTechniques] = useState<string[]>(instructor.techniques);
-    const [allWikiTerms, setAllWikiTerms] = useState<WikiTermRow[]>([]);
-    const [wikiLoaded, setWikiLoaded] = useState(false);
-
-    // Load wiki terms lazily on first render
-    useEffect(() => {
-        if (!wikiLoaded) {
-            fetch('/api/v1/wiki')
-                .then((res) => {
-                    if (res.ok) return res.json();
-                })
-                .then((data) => {
-                    if (data) setAllWikiTerms(data.terms ?? []);
-                })
-                .catch((error) => {
-                    Sentry.captureException(error, { extra: { context: 'instructor-edit-wiki-fetch' } });
-                })
-                .finally(() => {
-                    setWikiLoaded(true);
-                });
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     const toggleTechnique = (id: string) => {
         setFormTechniques((prev) =>
@@ -222,11 +201,11 @@ export function InstructorEditForm({ instructor, onSaved }: InstructorEditFormPr
                 )}
             </div>
 
-            {allWikiTerms.length > 0 && (
+            {wikiTerms.length > 0 && (
                 <div>
                     <label className="mb-2 block text-xs text-white/60">Техники (из вики)</label>
                     <div className="flex flex-wrap gap-2">
-                        {allWikiTerms.map((term) => (
+                        {wikiTerms.map((term) => (
                             <label
                                 key={term.id}
                                 className="flex cursor-pointer items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm text-white hover:bg-white/20 transition-colors"

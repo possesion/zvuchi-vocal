@@ -1,10 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import * as Sentry from '@sentry/nextjs';
 import { Calendar, Eye, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { NewsArticle } from '@/lib/types';
+import { endpoints } from '@/lib/api-endpoints';
+import { fireAndForget } from '@/lib/fire-and-forget';
 import { formatNewsDate } from './utils';
 import { NewsEditForm } from './news-edit-form';
 import ReactMarkdown from 'react-markdown';
@@ -19,10 +20,8 @@ export function NewsArticle({ post, isAuthorized = false }: NewsModalProps) {
     const [isEditing, setIsEditing] = useState(false);
 
     useEffect(() => {
-        fetch(`/api/v1/news/${post.id}/view`, { method: 'POST' })
-            .catch((error) => {
-                Sentry.captureException(error, { extra: { context: 'news-view-increment', postId: post.id } })
-            });
+        // Инкремент просмотров — fire-and-forget (результат не используется).
+        fireAndForget(endpoints.newsView(post.id), { method: 'POST' });
     }, [post.id]);
 
     return (

@@ -4,6 +4,9 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { ImagePlus } from 'lucide-react';
 import { newsInputCls } from './utils';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
+import { uploadFile } from '@/lib/api-client';
 import { NewsArticle } from '@/lib/types';
 
 interface NewsEditFormProps {
@@ -21,8 +24,12 @@ export function NewsEditForm({ post, onSaved, onCancel }: NewsEditFormProps) {
     });
     const [coverFile, setCoverFile] = useState<File | null>(null);
     const [coverPreview, setCoverPreview] = useState(post.coverUrl);
-    const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+
+    const { trigger: saveEdit, isMutating: saving } = useApiMutation<Record<string, unknown>>(
+        endpoints.news,
+        { method: 'PATCH' },
+    );
 
     const set = (field: keyof typeof form) =>
         (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -38,26 +45,19 @@ export function NewsEditForm({ post, onSaved, onCancel }: NewsEditFormProps) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setSaving(true);
         setError('');
         try {
-            const res = await fetch('/api/v1/news', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: post.id, ...form }),
-            });
-            if (!res.ok) { setError('Ошибка при сохранении'); return; }
+            await saveEdit({ id: post.id, ...form });
             if (coverFile) {
                 const fd = new FormData();
                 fd.append('file', coverFile);
-                await fetch(`/api/v1/news/${post.id}/cover`, { method: 'POST', body: fd });
+                await uploadFile(endpoints.newsCover(post.id), fd);
                 URL.revokeObjectURL(coverPreview);
             }
             onSaved();
         } catch {
-            setError('Произошла ошибка. Попробуйте ещё раз.');
-        } finally {
-            setSaving(false);
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
+            setError('Ошибка при сохранении');
         }
     };
 

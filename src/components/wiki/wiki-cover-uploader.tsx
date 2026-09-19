@@ -1,6 +1,8 @@
 'use client';
 
 import { ImageUploader, type ImageUploadStrategy } from '@/components/common/image-uploader';
+import { endpoints } from '@/lib/api-endpoints';
+import { uploadFile, apiRequest } from '@/lib/api-client';
 
 interface WikiCoverUploaderProps {
     termId: string;
@@ -9,21 +11,19 @@ interface WikiCoverUploaderProps {
 }
 
 function createWikiCoverStrategy(termId: string, onChanged: (url: string) => void): ImageUploadStrategy {
-    const endpoint = `/api/v1/wiki/${encodeURIComponent(termId)}/cover`;
+    const endpoint = endpoints.wikiCover(termId);
     return {
         label: 'Обложка',
         maxSizeMb: 5,
         upload: async (file) => {
             const form = new FormData();
             form.append('file', file);
-            const res = await fetch(endpoint, { method: 'POST', body: form });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error);
-            onChanged(data.url);
-            return data.url;
+            const { url } = await uploadFile<{ url: string }>(endpoint, form);
+            onChanged(url);
+            return url;
         },
         remove: async () => {
-            await fetch(endpoint, { method: 'DELETE' });
+            await apiRequest(endpoint, { method: 'DELETE' });
             onChanged('');
         },
     };

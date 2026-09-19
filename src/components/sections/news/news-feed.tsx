@@ -7,6 +7,8 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css/navigation';
 import { NewsCard } from './news-card';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
 import { NewsArticle } from '@/lib/types';
 
 interface NewsFeedProps {
@@ -17,23 +19,23 @@ interface NewsFeedProps {
 export function NewsFeed({ posts, isAuthorized = false }: NewsFeedProps) {
     const router = useRouter();
     const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
-    const [deleting, setDeleting] = useState(false);
+
+    const { trigger: deleteNews, isMutating: deleting } = useApiMutation<{ id: number }>(
+        endpoints.news,
+        { method: 'DELETE' },
+    );
 
     const handleOpenArticle = (id: number) => {
         router.push(`/news/${id}`)
     }
     const confirmDelete = async () => {
         if (!deleteTarget) return;
-        setDeleting(true);
         try {
-            await fetch('/api/v1/news', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: deleteTarget }),
-            });
+            await deleteNews({ id: deleteTarget });
             router.refresh();
+        } catch {
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
         } finally {
-            setDeleting(false);
             setDeleteTarget(null);
         }
     };

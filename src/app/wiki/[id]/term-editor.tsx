@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { Pencil, X, Check, Trash2 } from 'lucide-react';
 import { WikiTermForm, type WikiTermFormData } from '@/components/wiki/wiki-term-form';
 import { WikiCoverUploader } from '@/components/wiki/wiki-cover-uploader';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
+import { ApiError } from '@/lib/api-client';
 import type { WikiTermRow, WikiCategoryRow, Instructor } from '@/lib/types';
 
 interface TermEditorProps {
@@ -24,30 +27,25 @@ export function TermEditor({ term, categories, instructors }: TermEditorProps) {
         category,
         author: author ?? '',
     });
-    const [saving, setSaving] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState('');
 
+    const { trigger: saveTerm, isMutating: saving } = useApiMutation<WikiTermFormData>(
+        endpoints.wikiTerm(id),
+        { method: 'PATCH' },
+    );
+    const { trigger: deleteTerm, isMutating: deleting } = useApiMutation(
+        endpoints.wikiTerm(id),
+        { method: 'DELETE' },
+    );
+
     const handleSave = async () => {
-        setSaving(true);
         setError('');
         try {
-            const res = await fetch(`/api/v1/wiki/${id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData),
-            });
-            if (!res.ok) {
-                const data = await res.json();
-                setError(data.error || 'Ошибка сохранения');
-                return;
-            }
+            await saveTerm(formData);
             setIsEditing(false);
             router.refresh();
-        } catch {
-            setError('Ошибка сети');
-        } finally {
-            setSaving(false);
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : 'Ошибка сохранения');
         }
     };
 
@@ -58,13 +56,13 @@ export function TermEditor({ term, categories, instructors }: TermEditorProps) {
     };
 
     const handleDelete = async () => {
-        setDeleting(true);
         try {
-            await fetch(`/api/v1/wiki/${id}`, { method: 'DELETE' });
+            await deleteTerm();
             router.push('/wiki');
             router.refresh();
+        } catch {
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
         } finally {
-            setDeleting(false);
             setConfirmDelete(false);
         }
     };

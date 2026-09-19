@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadImage, deleteImage, listImages, S3Prefix } from '@/lib/s3';
+import { auth } from '@/auth';
+import { canEdit } from '@/lib/roles';
 import type { ApiResponse } from '@/types/api';
 
 export async function GET(): Promise<NextResponse<ApiResponse<{ urls: string[] }>>> {
@@ -13,6 +15,10 @@ export async function GET(): Promise<NextResponse<ApiResponse<{ urls: string[] }
 
 export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<{ url: string }>>> {
     try {
+        const session = await auth();
+        if (!canEdit(session?.user?.role)) {
+            return NextResponse.json({ success: false, error: 'Forbidden', timestamp: new Date() }, { status: 403 });
+        }
         const formData = await req.formData();
         const file = formData.get('file') as File | null;
         if (!file) return NextResponse.json({ success: false, error: 'No file provided', timestamp: new Date() }, { status: 400 });
@@ -32,6 +38,10 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<{
 
 export async function DELETE(req: NextRequest): Promise<NextResponse<ApiResponse<{ success: boolean }>>> {
     try {
+        const session = await auth();
+        if (!canEdit(session?.user?.role)) {
+            return NextResponse.json({ success: false, error: 'Forbidden', timestamp: new Date() }, { status: 403 });
+        }
         const { fileName } = await req.json();
         if (!fileName) return NextResponse.json({ success: false, error: 'No fileName provided', timestamp: new Date() }, { status: 400 });
         await deleteImage(fileName, S3Prefix.concertPhotos);

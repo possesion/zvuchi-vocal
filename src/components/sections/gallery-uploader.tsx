@@ -1,6 +1,8 @@
 'use client';
 
 import { ImageUploader, type ImageUploadStrategy } from '@/components/common/image-uploader';
+import { endpoints } from '@/lib/api-endpoints';
+import { uploadFile } from '@/lib/api-client';
 
 interface GalleryUploaderProps {
     onUploaded: (url: string) => void;
@@ -13,14 +15,8 @@ const galleryStrategy: ImageUploadStrategy = {
     upload: async (file) => {
         const formData = new FormData();
         formData.append('file', file);
-        const res = await fetch('/api/v1/concert-photos', { method: 'POST', body: formData });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-
-        if (data?.data) {
-            return data.data.url;
-        }
-        return data.url;
+        const { url } = await uploadFile<{ url: string }>(endpoints.concertPhotos, formData);
+        return url;
     },
 };
 

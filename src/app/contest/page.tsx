@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useLayoutEffect } from 'react';
-import * as Sentry from '@sentry/nextjs';
+import { useState } from 'react';
+import useSWR, { useSWRConfig } from 'swr';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -12,107 +12,66 @@ import { Footer } from '@/components/layout/footer';
 import { ContestPieChart } from '@/components/contest/contest-pie-chart';
 import { ContestantAdminForm } from '@/components/contest/contestant-admin-form';
 import { isAdmin } from '@/lib/roles';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
 import {
   logRequestStart,
   logRequestSuccess,
-  logRequestFailure,
   logRequestError,
 } from '@/lib/client-logger';
 import type { ContestResult } from '@/lib/types';
+
+interface VoteStatus {
+  hasVoted: boolean;
+  contestantId: number | null;
+}
 
 export default function ContestPage() {
   const session = useSession()?.data ?? null;
   const userIsAdmin = isAdmin(session?.user?.role);
   const pathname = usePathname();
+  const { mutate } = useSWRConfig();
 
-  const [contestants, setContestants] = useState<ContestResult[]>([]);
-  const [hasVoted, setHasVoted] = useState(false);
-  const [votedForId, setVotedForId] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Чтение результатов и статуса голосования — через SWR (кеш + дедупликация).
+  const { data: contestants = [], isLoading } = useSWR<ContestResult[]>(endpoints.contest);
+  const { data: voteStatus } = useSWR<VoteStatus>(endpoints.contestVote);
+  const hasVoted = voteStatus?.hasVoted ?? false;
+  const votedForId = voteStatus?.contestantId ?? null;
+
   const [votingFor, setVotingFor] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [resetting, setResetting] = useState(false);
 
-  const checkVotingStatus = async () => {
-    const endpoint = '/api/v1/contest/vote';
-    logRequestStart(endpoint, { method: 'GET', module: 'contest' });
-    try {
-      const response = await fetch(endpoint);
-      const result = await response.json();
-      if (result.success) {
-        setHasVoted(result.data.hasVoted);
-        setVotedForId(result.data.contestantId);
-        logRequestSuccess(endpoint, { method: 'GET', module: 'contest', status: response.status });
-      } else {
-        logRequestFailure(endpoint, { method: 'GET', module: 'contest', status: response.status, error: result.error });
-        Sentry.captureMessage('Ошибка проверки статуса голосования', {
-          level: 'error',
-          extra: { module: 'contest', error: result.error },
-        });
-      }
-    } catch (error) {
-      logRequestError(endpoint, error, { method: 'GET', module: 'contest' });
-      Sentry.captureException(error, { extra: { module: 'contest', context: 'contest-vote-status' } });
-    }
-  };
+  const refreshResults = () => mutate(endpoints.contest);
 
-  const fetchResults = async () => {
-    const endpoint = '/api/v1/contest';
-    logRequestStart(endpoint, { method: 'GET', module: 'contest' });
-    try {
-      const response = await fetch(endpoint);
-      const data = await response.json();
-      if (data.success) {
-        setContestants(data.data);
-        logRequestSuccess(endpoint, { method: 'GET', module: 'contest', status: response.status });
-      } else {
-        logRequestFailure(endpoint, { method: 'GET', module: 'contest', status: response.status, error: data.error });
-        Sentry.captureMessage('Ошибка загрузки результатов', {
-          level: 'error',
-          extra: { module: 'contest', error: data.error },
-        });
-      }
-    } catch (error) {
-      logRequestError(endpoint, error, { method: 'GET', module: 'contest' });
-      Sentry.captureException(error, { extra: { module: 'contest', context: 'contest-results-load' } });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { trigger: voteTrigger } = useApiMutation<{ contestantId: number }>(endpoints.contestVote, {
+    method: 'POST',
+    invalidateKeys: [endpoints.contest, endpoints.contestVote],
+  });
+  const { trigger: deleteTrigger, isMutating: deleting } = useApiMutation(
+    deleteTarget ? endpoints.contestant(deleteTarget.id) : endpoints.contestants,
+    { method: 'DELETE', invalidateKeys: [endpoints.contest] },
+  );
+  const { trigger: resetTrigger, isMutating: resetting } = useApiMutation(endpoints.contestReset, {
+    method: 'POST',
+    invalidateKeys: [endpoints.contest, endpoints.contestVote],
+  });
 
   const handleVote = async (id: number) => {
     if (votedForId === id) return;
 
-    const endpoint = '/api/v1/contest/vote';
+    const endpoint = endpoints.contestVote;
     setVotingFor(id);
     logRequestStart(endpoint, { method: 'POST', module: 'contest', contestantId: id });
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contestantId: id }),
-      });
-
-      if (response.ok) {
-        setHasVoted(true);
-        setVotedForId(id);
-        logRequestSuccess(endpoint, { method: 'POST', module: 'contest', status: response.status, contestantId: id });
-        await fetchResults();
-        window.scrollTo(0, 0);
-      } else {
-        logRequestFailure(endpoint, { method: 'POST', module: 'contest', status: response.status, contestantId: id });
-        Sentry.captureMessage('Ошибка голосования', {
-          level: 'error',
-          extra: { module: 'contest', status: response.status },
-        });
-      }
+      await voteTrigger({ contestantId: id });
+      logRequestSuccess(endpoint, { method: 'POST', module: 'contest', contestantId: id });
+      window.scrollTo(0, 0);
     } catch (error) {
+      // Глобальный onError уже репортит в Sentry и уведомляет пользователя.
       logRequestError(endpoint, error, { method: 'POST', module: 'contest', contestantId: id });
-      Sentry.captureException(error, { extra: { module: 'contest', context: 'contest-vote' } });
     } finally {
       setVotingFor(null);
     }
@@ -120,51 +79,22 @@ export default function ContestPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
     try {
-      const res = await fetch(`/api/v1/contest/contestants/${deleteTarget.id}`, { method: 'DELETE' });
-      if (!res.ok) {
-        Sentry.captureMessage('Ошибка удаления участника', {
-          level: 'error',
-          extra: { module: 'contest', status: res.status },
-        });
-        return;
-      }
+      await deleteTrigger();
       setDeleteTarget(null);
-      await fetchResults();
     } catch (error) {
-      Sentry.captureException(error, { extra: { module: 'contest', context: 'contest-delete' } });
-    } finally {
-      setDeleting(false);
+      logRequestError(endpoints.contestant(deleteTarget.id), error, { method: 'DELETE', module: 'contest' });
     }
   };
 
   const handleReset = async () => {
-    setResetting(true);
     try {
-      const res = await fetch('/api/v1/contest/reset', { method: 'POST' });
-      if (!res.ok) {
-        Sentry.captureMessage('Ошибка обнуления результатов', {
-          level: 'error',
-          extra: { module: 'contest', status: res.status },
-        });
-        return;
-      }
+      await resetTrigger();
       setShowResetConfirm(false);
-      setHasVoted(false);
-      setVotedForId(null);
-      await fetchResults();
     } catch (error) {
-      Sentry.captureException(error, { extra: { module: 'contest', context: 'contest-reset' } });
-    } finally {
-      setResetting(false);
+      logRequestError(endpoints.contestReset, error, { method: 'POST', module: 'contest' });
     }
   };
-
-  useLayoutEffect(() => {
-    checkVotingStatus();
-    fetchResults();
-  }, []);
 
   const totalVotes = contestants.reduce((sum, c) => sum + c.votes, 0);
 
@@ -233,7 +163,7 @@ export default function ContestPage() {
                 <ContestantAdminForm
                   onSaved={() => {
                     setShowCreateForm(false);
-                    fetchResults();
+                    refreshResults();
                   }}
                   onCancel={() => setShowCreateForm(false)}
                 />
@@ -263,7 +193,7 @@ export default function ContestPage() {
                     contestant={contestant}
                     onSaved={() => {
                       setEditingId(null);
-                      fetchResults();
+                      refreshResults();
                     }}
                     onCancel={() => setEditingId(null)}
                   />

@@ -5,6 +5,8 @@ import { Button, Dialog, Flex, TextField, VisuallyHidden } from "@radix-ui/theme
 import { RefreshCw, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { useMobileID } from "@/hooks/useMobileID";
 import { useRouter } from "next/navigation";
+import { apiRequest, ApiError } from "@/lib/api-client";
+import { endpoints } from "@/lib/api-endpoints";
 import { masked } from "./utils";
 
 type VerificationStatus = 'idle' | 'entering_phone' | 'entering_otp' | 'verifying' | 'success' | 'error';
@@ -53,27 +55,21 @@ export const VerifyPhoneNumber = ({ verificationDisabled, phone }: VerifyPhoneNu
             setMessage('Проверка верификации...');
 
             try {
-                const res = await fetch('/api/mobileid/siteverify', {
+                // siteverify отвечает вне конверта ApiResponse ({ success, phone/error }) — raw.
+                await apiRequest(endpoints.mobileidSiteverify, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         session_id: sessionId,
                         verify_token: verifyToken,
                     }),
+                    raw: true,
                 });
-
-                const result = await res.json();
-
-                if (result.success) {
-                    setStatus('success');
-                    setMessage('Номер телефона успешно подтверждён!');
-                } else {
-                    setStatus('error');
-                    setMessage(result.error || 'Ошибка верификации');
-                }
-            } catch {
+                setStatus('success');
+                setMessage('Номер телефона успешно подтверждён!');
+            } catch (error) {
                 setStatus('error');
-                setMessage('Ошибка при проверке верификации');
+                setMessage(error instanceof ApiError ? error.message : 'Ошибка при проверке верификации');
             }
         });
 

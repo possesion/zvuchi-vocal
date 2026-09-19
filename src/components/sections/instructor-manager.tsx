@@ -11,6 +11,8 @@ import { formInputCls } from '@/lib/ui-constants';
 import { InstructorSchema, InstructorForm } from '@/lib/definitions';
 import { createInstructorAction, updateInstructorAction, deleteInstructorAction } from '@/app/actions/instructors';
 import { AlertDialog } from '@/components/common/alert-dialog/alert-dialog';
+import { endpoints } from '@/lib/api-endpoints';
+import { uploadFile } from '@/lib/api-client';
 
 type FormData = Omit<Instructor, 'id'>;
 
@@ -150,7 +152,7 @@ export function InstructorManager({ instructors }: InstructorManagerProps) {
                 const file = new File([blob], 'photo.jpg', { type: blob.type });
                 const fd = new FormData();
                 fd.append('file', file);
-                await fetch(`/api/v1/instructors/${createdId}/photo`, { method: 'POST', body: fd });
+                await uploadFile(endpoints.instructorPhoto(createdId), fd);
                 URL.revokeObjectURL(data.image);
             }
         } catch { /* silent — router.refresh покажет актуальное состояние */ }
@@ -165,10 +167,9 @@ export function InstructorManager({ instructors }: InstructorManagerProps) {
                 const file = new File([blob], 'photo.jpg', { type: blob.type });
                 const fd = new FormData();
                 fd.append('file', file);
-                const photoRes = await fetch(`/api/v1/instructors/${id}/photo`, { method: 'POST', body: fd });
-                const photoData = await photoRes.json();
+                const { url } = await uploadFile<{ url: string }>(endpoints.instructorPhoto(id), fd);
                 URL.revokeObjectURL(data.image);
-                if (photoRes.ok) data = { ...data, image: photoData.url };
+                data = { ...data, image: url };
             }
 
             await updateInstructorAction({ id, ...data });

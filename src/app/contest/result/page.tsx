@@ -1,48 +1,19 @@
-'use client';
-
-import { useState, useEffect } from 'react';
-import * as Sentry from '@sentry/nextjs';
 import Image from 'next/image';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { Trophy } from 'lucide-react';
 import { ContestPieChart } from '@/components/contest/contest-pie-chart';
+import { getContestResults } from '@/lib/db-prisma';
 import { getWinners } from './utils';
-import type { ContestResult } from '@/lib/types';
 
-export default function ContestResultPage() {
-    const [contestants, setContestants] = useState<ContestResult[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-
-    const fetchResults = async () => {
-        try {
-            const response = await fetch('/api/v1/contest');
-            const data = await response.json();
-            if (data.success) {
-                setContestants(data.data);
-            } else {
-                Sentry.captureMessage('Ошибка загрузки результатов', {
-                    level: 'error',
-                    extra: { module: 'contest', error: data.error },
-                });
-            }
-        } catch (error) {
-            Sentry.captureException(error, { extra: { module: 'contest', context: 'contest-results-load' } });
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchResults();
-    }, []);
+// Страница результатов не требует клиентского интерактива — рендерится на сервере.
+// Данные читаются напрямую через db-prisma, без HTTP-хопа к /api/v1/contest.
+export default async function ContestResultPage() {
+    const contestants = await getContestResults();
 
     const totalVotes = contestants.reduce((sum, c) => sum + c.votes, 0);
-
-    // Все участники с максимальным количеством голосов (может быть несколько)
     const winners = getWinners(contestants);
 
-    // Данные для pie chart (только участники с голосами)
     const chartData = contestants
         .filter(c => c.votes > 0)
         .map(c => ({
@@ -50,14 +21,6 @@ export default function ContestResultPage() {
             value: c.votes,
             percentage: totalVotes > 0 ? ((c.votes / totalVotes) * 100).toFixed(1) : '0'
         }));
-
-    if (isLoading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-violet-950 via-purple-900 to-violet-950">
-                <div className="text-2xl font-bold text-white">Загрузка...</div>
-            </div>
-        );
-    }
 
     return (
         <div className="relative min-h-screen font-exo2">

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import * as Sentry from '@sentry/nextjs';
+import { useState } from 'react';
+import useSWR from 'swr';
+import { textFetcher } from '@/lib/api-client';
 
 interface TextFilePreviewProps {
     fileUrl: string;
@@ -12,34 +13,10 @@ export default function TextPreview({
     fileUrl,
     onReadChange,
 }: TextFilePreviewProps) {
-    const [content, setContent] = useState<string>('');
     const [isRead, setIsRead] = useState<boolean>(false);
-    const [loading, setLoading] = useState<boolean>(true);
-    const [error, setError] = useState<string>('');
 
-    // Загрузка содержимого файла
-    useEffect(() => {
-        const fetchFileContent = async () => {
-            try {
-                setLoading(true);
-                const response = await fetch(fileUrl);
-
-                if (!response.ok) {
-                    throw new Error('Файл не найден');
-                }
-
-                const text = await response.text();
-                setContent(text);
-            } catch (err) {
-                setError('Ошибка загрузки файла');
-                Sentry.captureException(err, { extra: { context: 'text-preview-load' } });
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchFileContent();
-    }, [fileUrl]);
+    // Чтение внешнего текстового файла через SWR + text-fetcher.
+    const { data: content = '', error, isLoading: loading } = useSWR<string>(fileUrl, textFetcher);
 
     const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const checked = e.target.checked;
@@ -59,7 +36,7 @@ export default function TextPreview({
     if (error) {
         return (
             <div className="rounded-sm border border-red-200 bg-red-50 p-4 text-red-800" role="alert">
-                {error}
+                Ошибка загрузки файла
             </div>
         );
     }

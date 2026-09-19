@@ -15,10 +15,12 @@ import { MentorLevel } from '@/app/programs/constants';
 export interface InstructorProfileProps {
     instructor: Instructor;
     techniqueTerms: WikiTermRow[];
+    /** All wiki terms for the edit form technique selector. */
+    allWikiTerms: WikiTermRow[];
     isAuthorized: boolean;
 }
 
-export function InstructorProfile({ instructor, techniqueTerms, isAuthorized }: InstructorProfileProps) {
+export function InstructorProfile({ instructor, techniqueTerms, allWikiTerms, isAuthorized }: InstructorProfileProps) {
     const router = useRouter();
     const [isEditing, setIsEditing] = useState(false);
 
@@ -45,6 +47,7 @@ export function InstructorProfile({ instructor, techniqueTerms, isAuthorized }: 
             {isEditing && (
                 <InstructorEditForm
                     instructor={instructor}
+                    wikiTerms={allWikiTerms}
                     onSaved={() => {
                         setIsEditing(false);
                         router.refresh();

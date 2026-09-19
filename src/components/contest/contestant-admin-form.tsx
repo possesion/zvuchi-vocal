@@ -7,6 +7,9 @@ import { ImagePlus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { ContestantSchema, ContestantForm } from '@/lib/definitions';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
+import { uploadFile } from '@/lib/api-client';
 import type { Contestant } from '@/lib/types';
 
 interface ContestantAdminFormProps {
@@ -23,6 +26,12 @@ export const ContestantAdminForm: FC<ContestantAdminFormProps> = ({ contestant, 
     const [photoFile, setPhotoFile] = useState<File | null>(null);
     const [photoPreview, setPhotoPreview] = useState('');
     const photoInputRef = useRef<HTMLInputElement>(null);
+
+    const isEdit = !!contestant;
+    const { trigger: saveContestant } = useApiMutation<ContestantForm, { id: number }>(
+        isEdit ? endpoints.contestant(contestant.id) : endpoints.contestants,
+        { method: isEdit ? 'PUT' : 'POST' },
+    );
 
     const {
         register,
@@ -54,40 +63,20 @@ export const ContestantAdminForm: FC<ContestantAdminFormProps> = ({ contestant, 
     const onSubmit = async (data: ContestantForm) => {
         setError('');
         try {
-            const isEdit = !!contestant;
-            const url = isEdit
-                ? `/api/v1/contest/contestants/${contestant.id}`
-                : '/api/v1/contest/contestants';
-            const res = await fetch(url, {
-                method: isEdit ? 'PUT' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-            });
-
-            if (!res.ok) {
-                Sentry.captureMessage('Ошибка сохранения участника', {
-                    level: 'error',
-                    extra: { module: 'contest', status: res.status },
-                });
-                setError('Ошибка при сохранении участника');
-                return;
-            }
-
-            const saved = await res.json();
-            const savedId = saved?.data?.id ?? contestant?.id;
+            const saved = await saveContestant(data);
+            const savedId = saved?.id ?? contestant?.id;
 
             if (photoFile && savedId) {
-                const fd = new FormData();
-                fd.append('file', photoFile);
-                const photoRes = await fetch(`/api/v1/contest/contestants/${savedId}/photo`, {
-                    method: 'POST',
-                    body: fd,
-                });
-                if (!photoRes.ok) {
+                try {
+                    const fd = new FormData();
+                    fd.append('file', photoFile);
+                    await uploadFile(endpoints.contestantPhoto(savedId), fd);
+                } catch (photoError) {
                     Sentry.captureMessage('Ошибка загрузки фото участника', {
                         level: 'error',
-                        extra: { module: 'contest', status: photoRes.status },
+                        extra: { module: 'contest' },
                     });
+                    Sentry.captureException(photoError, { extra: { module: 'contest', context: 'contestant-photo' } });
                     setError('Участник сохранён, но фото загрузить не удалось');
                 }
             }
@@ -95,8 +84,9 @@ export const ContestantAdminForm: FC<ContestantAdminFormProps> = ({ contestant, 
             if (photoPreview) URL.revokeObjectURL(photoPreview);
             onSaved();
         } catch (error) {
+            // Ошибка сохранения уже отрепортена глобальным onError (Sentry + notify).
             Sentry.captureException(error, { extra: { module: 'contest', context: 'contestant-save' } });
-            setError('Произошла ошибка. Попробуйте ещё раз.');
+            setError('Ошибка при сохранении участника');
         }
     };
 

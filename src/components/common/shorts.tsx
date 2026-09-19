@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import useSWR from 'swr';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css/navigation';
 import 'swiper/css';
-import { SHORTS } from '@/app/constants';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
 import { LazyIframe } from './lazy-iframe';
 
 const breakpoints = {
@@ -16,50 +18,40 @@ const breakpoints = {
 
 
 export const Shorts = ({ isAuthorized = false }: { isAuthorized?: boolean }) => {
-    const [urls, setUrls] = useState<string[]>(SHORTS);
+    const { data } = useSWR<{ urls: string[] }>(endpoints.shorts);
     const [input, setInput] = useState('');
-    const [adding, setAdding] = useState(false);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-    const [deleting, setDeleting] = useState(false);
 
-    useEffect(() => {
-        fetch('/api/v1/shorts')
-            .then((r) => r.json())
-            .then(({ data }) => { if (data?.urls?.length) setUrls(data.urls); })
-            .catch(() => {});
-    }, []);
+    const { trigger: addShort, isMutating: adding } = useApiMutation<{ url: string }>(
+        endpoints.shorts,
+        { method: 'POST', invalidateKeys: [endpoints.shorts] },
+    );
+    const { trigger: deleteShort, isMutating: deleting } = useApiMutation<{ url: string }>(
+        endpoints.shorts,
+        { method: 'DELETE', invalidateKeys: [endpoints.shorts] },
+    );
 
     const handleAdd = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!input.trim()) return;
-        setAdding(true);
+        const url = input.trim();
+        if (!url) return;
         try {
-            await fetch('/api/v1/shorts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: 'authorized' },
-                body: JSON.stringify({ url: input.trim() }),
-            });
-            setUrls((prev) => [input.trim(), ...prev]);
+            await addShort({ url });
             setInput('');
             setShowForm(false);
-        } finally {
-            setAdding(false);
+        } catch {
+            // Ошибка уже обработана глобальным onError (Sentry + notify).
         }
     };
 
     const handleDelete = async () => {
         if (!deleteTarget) return;
-        setDeleting(true);
         try {
-            await fetch('/api/v1/shorts', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json', Authorization: 'authorized' },
-                body: JSON.stringify({ url: deleteTarget }),
-            });
-            setUrls((prev) => prev.filter((u) => u !== deleteTarget));
+            await deleteShort({ url: deleteTarget });
+        } catch {
+            // Ошибка уже обработана глобальным onError (Sentry + notify).
         } finally {
-            setDeleting(false);
             setDeleteTarget(null);
         }
     };
@@ -110,7 +102,7 @@ export const Shorts = ({ isAuthorized = false }: { isAuthorized?: boolean }) => 
                     pagination={{ clickable: true }}
                     scrollbar={{ draggable: true }}
                 >
-                    {urls.map((shortUrl, index) => (
+                    {data?.urls.map((shortUrl, index) => (
                         <SwiperSlide
                             key={shortUrl}
                             className="relative flex-shrink-0 w-full aspect-[9/16] bg-gray-800 rounded-sm"

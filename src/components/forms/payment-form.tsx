@@ -1,12 +1,18 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import * as Sentry from '@sentry/nextjs'
+import { useEffect } from 'react'
 import { Form } from 'radix-ui'
 import { Button } from '@radix-ui/themes'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { PaymentSchema, type PaymentForm } from '@/lib/definitions'
+import { endpoints } from '@/lib/api-endpoints'
+import { useApiMutation } from '@/lib/api-mutations'
+import { fireAndForget } from '@/lib/fire-and-forget'
+
+interface PaymentCreateResponse {
+    Data: { paymentLink: string }
+}
 
 // interface PaymentData {
 //     amount: string
@@ -21,84 +27,58 @@ import { PaymentSchema, type PaymentForm } from '@/lib/definitions'
 // 'amount', 'purpose', 'client-name', 'email', 'items-name',
 
 export default function PaymentForm() {
-    const [isProcessing, setIsProcessing] = useState(false)
-
     const {
         register,
         handleSubmit,
         formState: { errors },
     } = useForm<PaymentForm>({ resolver: yupResolver(PaymentSchema) })
+
+    // Платёжный шлюз Tochka отвечает вне конверта ApiResponse — raw.
+    const { trigger: createPayment, isMutating: isProcessing } = useApiMutation<
+        { Data: Record<string, unknown> },
+        PaymentCreateResponse
+    >(endpoints.payments, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.NEXT_PUBLIC_TOCHKA_TOKEN}` },
+        raw: true,
+    })
+
     const onSubmit = async (data: PaymentForm) => {
-        setIsProcessing(true)
-
         try {
-            const response = await fetch('/api/payments', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${process.env.NEXT_PUBLIC_TOCHKA_TOKEN}`,
+            const result = await createPayment({
+                Data: {
+                    ...data,
+                    Items: [
+                        {
+                            name: data.purpose,
+                            amount: data.amount,
+                            quantity: 1,
+                            paymentObject: 'service',
+                        },
+                    ],
+                    preAuthorization: false,
+                    paymentMode: ['sbp', 'card'],
+                    purpose: 'Перевод за оказанные услуги',
+                    ttl: 60,
+                    customerCode: process.env.NEXT_PUBLIC_TOCHKA_CUSTOMER_CODE,
                 },
-                body: JSON.stringify({
-                    Data: {
-                        ...data,
-                        Items: [
-                            {
-                                name: data.purpose,
-                                amount: data.amount,
-                                quantity: 1,
-                                paymentObject: 'service',
-                            },
-                        ],
-                        // redirectUrl:
-                        //     process.env.NEXT_PUBLIC_TOCHKA_REDIRECT_URL,
-                        preAuthorization: false,
-                        paymentMode: ['sbp', 'card'],
-                        purpose: 'Перевод за оказанные услуги',
-                        ttl: 60,
-                        customerCode:
-                            process.env.NEXT_PUBLIC_TOCHKA_CUSTOMER_CODE,
-                    },
-                }),
             })
-
-            const result = await response.json()
-            if (response.ok) {
-                // Перенаправление на страницу подтверждения или обработка дальнейших действий
-                window?.open(result.Data.paymentLink, '_blank')
-            } else {
-                Sentry.captureMessage('Ошибка создания платежа', {
-                    level: 'error',
-                    extra: { context: 'payment-form-submit', error: result.error ?? 'Неизвестная ошибка' },
-                })
-            }
-        } catch (e) {
-            Sentry.captureException(e, { extra: { context: 'payment-form-submit' } })
-        } finally {
-            setIsProcessing(false)
+            // Перенаправление на страницу оплаты
+            window?.open(result.Data.paymentLink, '_blank')
+        } catch {
+            // Ошибка уже отрепортена глобальным onError (Sentry + notify).
         }
     }
 
     useEffect(() => {
-    
-        (async () => {
-            const accessStatusResponse = await fetch(
-                '/api/access-token-status',
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        // Сделать мидл вару для авторизации
-                        Authorization: `Bearer ${process.env.TOCHKA_API_KEY}`,
-                    },
-                }
-            )
-            Sentry.addBreadcrumb({
-                category: 'payment',
-                message: 'access-token-status response received',
-                level: 'info',
-                data: await accessStatusResponse.json(),
-            })
-        })()
+        // Проверка статуса токена — fire-and-forget (результат не используется).
+        fireAndForget('/api/access-token-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${process.env.TOCHKA_API_KEY}`,
+            },
+        })
     }, [])
 
     return (

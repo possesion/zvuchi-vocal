@@ -8,6 +8,10 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { NewsSchema, NewsForm } from '@/lib/definitions';
 import { newsInputCls } from '@/components/sections/news/utils';
+import { endpoints } from '@/lib/api-endpoints';
+import { useApiMutation } from '@/lib/api-mutations';
+import { uploadFile } from '@/lib/api-client';
+import type { NewsArticle } from '@/lib/types';
 
 export function NewsAddForm() {
     const router = useRouter();
@@ -16,6 +20,11 @@ export function NewsAddForm() {
     const [coverFile, setCoverFile] = useState<File | null>(null);
     const [coverPreview, setCoverPreview] = useState('');
     const coverInputRef = useRef<HTMLInputElement>(null);
+
+    const { trigger: saveNews } = useApiMutation<Record<string, unknown>, NewsArticle>(
+        endpoints.news,
+        { method: 'POST' },
+    );
 
     const {
         register,
@@ -46,29 +55,27 @@ export function NewsAddForm() {
     const onSubmit = async (data: NewsForm) => {
         setError('');
         try {
-            const res = await fetch('/api/v1/news', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ...data,
-                    published_at: data.published_at || new Date().toISOString(),
-                }),
+            const created = await saveNews({
+                ...data,
+                published_at: data.published_at || new Date().toISOString(),
             });
-            if (!res.ok) { setError('Ошибка при создании новости'); return; }
-            const created = await res.json();
 
-            if (coverFile && created.id) {
-                const fd = new FormData();
-                fd.append('file', coverFile);
-                const coverRes = await fetch(`/api/v1/news/${created.id}/cover`, { method: 'POST', body: fd });
-                if (!coverRes.ok) setError('Новость создана, но обложку загрузить не удалось');
+            if (coverFile && created?.id) {
+                try {
+                    const fd = new FormData();
+                    fd.append('file', coverFile);
+                    await uploadFile(endpoints.newsCover(created.id), fd);
+                } catch {
+                    setError('Новость создана, но обложку загрузить не удалось');
+                }
             }
 
             resetAll();
             setOpen(false);
             router.refresh();
         } catch {
-            setError('Произошла ошибка. Попробуйте ещё раз.');
+            // Ошибка создания уже отрепортена глобальным onError (Sentry + notify).
+            setError('Ошибка при создании новости');
         }
     };
 

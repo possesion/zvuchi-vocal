@@ -9,6 +9,7 @@ import { Suspense } from 'react';
 import { organizationSchema, localBusinessSchema, educationalOrganizationSchema } from '@/lib/structured-data';
 import { UIProvider } from '@/components/providers/ui-context'
 import { AuthSessionProvider } from '@/components/providers/session-provider'
+import { SwrProvider } from '@/components/providers/swr-provider'
 import { CallButton } from '@/components/common/call-button'
 import { CookieConsent } from '@/components/common/cookie-consent'
 
@@ -128,12 +129,14 @@ export default function RootLayout({
         >
           <UIProvider>
             <AuthSessionProvider>
-              {children}
-              <Suspense>
-                <Metrika />
-              </Suspense>
-              <CallButton />
-              <CookieConsent />
+              <SwrProvider>
+                {children}
+                <Suspense>
+                  <Metrika />
+                </Suspense>
+                <CallButton />
+                <CookieConsent />
+              </SwrProvider>
             </AuthSessionProvider>
           </UIProvider>
         </Theme>

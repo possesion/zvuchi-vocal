@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
-import { getInstructorBySlug, getTermById } from '@/lib/db-prisma';
+import { getInstructorBySlug, getTermById, getAllTerms } from '@/lib/db-prisma';
 import { auth } from '@/auth';
 import { canEdit } from '@/lib/roles';
 import { InstructorProfile } from '@/components/sections/instructor-profile';
@@ -57,10 +57,12 @@ export default async function InstructorPage({ params }: InstructorPageProps) {
     const session = await auth();
     const isAuthorized = canEdit(session?.user?.role);
 
-    const techniqueTerms = (await Promise.all(
-        instructor.techniques
-        .map((id) => getTermById(id))))
-        .filter((term): term is NonNullable<typeof term> => term !== undefined);
+    const [techniqueTerms, allWikiTerms] = await Promise.all([
+        Promise.all(
+            instructor.techniques.map((id) => getTermById(id))
+        ).then((terms) => terms.filter((t): t is NonNullable<typeof t> => t !== undefined)),
+        getAllTerms(),
+    ]);
 
     return (
         <div className="relative min-h-screen font-exo2">
@@ -80,6 +82,7 @@ export default async function InstructorPage({ params }: InstructorPageProps) {
                             <InstructorProfile
                                 instructor={instructor}
                                 techniqueTerms={techniqueTerms}
+                                allWikiTerms={allWikiTerms}
                                 isAuthorized={isAuthorized}
                             />
                         </div>

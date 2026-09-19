@@ -1,17 +1,26 @@
 'use client'
 
-import { TouchEvent, useEffect, useState } from 'react'
-import * as Sentry from '@sentry/nextjs'
+import { TouchEvent, useState } from 'react'
+import useSWR, { useSWRConfig } from 'swr'
 import Image from 'next/image'
 import { Dialog } from 'radix-ui'
 import { ChevronLeft, ChevronRight, ChevronsRight, Trash2 } from 'lucide-react'
 import 'react-image-gallery/styles/css/image-gallery.css'
+import { endpoints } from '@/lib/api-endpoints'
+import { useApiMutation } from '@/lib/api-mutations'
 import { Shorts } from '../common/shorts'
 import { GalleryUploader } from './gallery-uploader'
 import { StudioGallery } from './studio-gallery'
 
 export const Gallery = ({ isAuthorized = false }: { isAuthorized?: boolean }) => {
-    const [images, setImages] = useState<{ alt: string; src: string; fileName: string }[]>([])
+    const { mutate } = useSWRConfig()
+    const { data } = useSWR<{ urls: string[] }>(endpoints.concertPhotos)
+    const images = (data?.urls ?? []).map((src, i) => ({
+        src,
+        alt: `concert-new-${i + 1}`,
+        fileName: src.split('/').pop() ?? 'unknown',
+    }))
+
     const [touchStart, setTouchStart] = useState(0)
     const [touchEnd, setTouchEnd] = useState(0)
     const [isDragging, setIsDragging] = useState(false)
@@ -19,7 +28,11 @@ export const Gallery = ({ isAuthorized = false }: { isAuthorized?: boolean }) =>
     const [scrollStart, setScrollStart] = useState(0)
     const [selectedIndex, setSelectedIndex] = useState(0)
     const [deleteTarget, setDeleteTarget] = useState<{ src: string; fileName: string } | null>(null)
-    const [isDeleting, setIsDeleting] = useState(false)
+
+    const { trigger: deletePhoto, isMutating: isDeleting } = useApiMutation<{ fileName: string }>(
+        endpoints.concertPhotos,
+        { method: 'DELETE', invalidateKeys: [endpoints.concertPhotos] },
+    )
 
     function handleTouchStart(e: TouchEvent<HTMLElement>) {
         setTouchStart(e.targetTouches[0].clientX)
@@ -60,40 +73,17 @@ export const Gallery = ({ isAuthorized = false }: { isAuthorized?: boolean }) =>
     const nextImage = () => setSelectedIndex((prev) => (prev + 1) % images.length)
     const prevImage = () => setSelectedIndex((prev) => (prev - 1 + images.length) % images.length)
 
-    useEffect(() => {
-        fetch('/api/v1/concert-photos')
-            .then((result) => result.json())
-            .then(({ data }) => {
-                if (!data?.urls?.length) return
-                const newPhotos = (data.urls as string[]).map((src, i) => ({
-                    src,
-                    alt: `concert-new-${i + 1}`,
-                    fileName: src.split('/').pop() ?? 'unknown',
-                }))
-                setImages(newPhotos)
-            })
-            .catch((error) => Sentry.captureException(error, { extra: { context: 'gallery-photos-load' } }))
-    }, [])
-
-    const handleUploaded = (url: string) => {
-        setImages((prev) => [
-            { src: url, alt: `concert-new-${Date.now()}`, fileName: url.split('/').pop() ?? 'new' },
-            ...prev,
-        ])
+    const handleUploaded = () => {
+        mutate(endpoints.concertPhotos)
     }
 
     const confirmDelete = async () => {
         if (!deleteTarget) return
-        setIsDeleting(true)
         try {
-            await fetch('/api/v1/concert-photos', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json', Authorization: 'authorized' },
-                body: JSON.stringify({ fileName: deleteTarget.fileName }),
-            })
-            setImages((prev) => prev.filter(({ fileName }) => fileName !== deleteTarget.fileName))
+            await deletePhoto({ fileName: deleteTarget.fileName })
+        } catch {
+            // Ошибка обработана глобальным onError (Sentry + notify).
         } finally {
-            setIsDeleting(false)
             setDeleteTarget(null)
         }
     }
