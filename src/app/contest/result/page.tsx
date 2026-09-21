@@ -6,6 +6,9 @@ import { ContestPieChart } from '@/components/contest/contest-pie-chart';
 import { getContestResults } from '@/lib/db-prisma';
 import { getWinners } from './utils';
 
+// Страница читает данные из БД — не должна пре-рендериться во время сборки
+export const dynamic = 'force-dynamic';
+
 // Страница результатов не требует клиентского интерактива — рендерится на сервере.
 // Данные читаются напрямую через db-prisma, без HTTP-хопа к /api/v1/contest.
 export default async function ContestResultPage() {
