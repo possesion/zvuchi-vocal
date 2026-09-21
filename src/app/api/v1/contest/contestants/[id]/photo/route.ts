@@ -104,7 +104,9 @@ export async function POST(
         }
     }
 
-    const fileName = `contestant-${id}.${ext}`;
+    // Уникальный суффикс гарантирует смену URL при каждом обновлении
+    const timestamp = Date.now();
+    const fileName = `contestant-${id}-${timestamp}.${ext}`;
     const url = await uploadImage(buffer, fileName, contentType, S3Prefix.contestant);
 
     await updateContestant({ ...contestant, photoUrl: url });
