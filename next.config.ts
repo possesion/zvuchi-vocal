@@ -117,7 +117,15 @@ const nextConfig: NextConfig = {
             ],
             bodySizeLimit: '2mb',
         },
-        optimizePackageImports: ['lucide-react', '@radix-ui/react-dialog'],
+        optimizePackageImports: [
+            'lucide-react',
+            '@radix-ui/react-dialog',
+            '@radix-ui/react-separator',
+            '@radix-ui/themes',
+            'react-hook-form',
+            'react-markdown',
+            'remark-gfm',
+        ],
     },
 
     // Turbopack configuration (используется по умолчанию в Next.js 16)
@@ -147,17 +155,25 @@ export default withSentryConfig(nextConfig, {
     // side errors will fail.
     tunnelRoute: '/monitoring',
 
+    // Optimize Sentry bundle size
+    bundleSizeOptimizations: {
+        // Tree-shake debug statements from Sentry SDK
+        excludeDebugStatements: true,
+        // Note: Don't enable excludeTracing if you use performance monitoring
+        // excludeTracing: true,
+    },
+
+    // Source maps configuration
+    sourcemaps: {
+        // Delete source maps after upload to reduce bundle size
+        deleteSourcemapsAfterUpload: true,
+    },
+
     webpack: {
         // Enables automatic instrumentation of Vercel Cron Monitors. (Does not yet work with App Router route handlers.)
         // See the following for more information:
         // https://docs.sentry.io/product/crons/
         // https://vercel.com/docs/cron-jobs
         automaticVercelMonitors: true,
-
-        // Tree-shaking options for reducing bundle size
-        treeshake: {
-            // Automatically tree-shake Sentry logger statements to reduce bundle size
-            removeDebugLogging: true,
-        },
     },
 });

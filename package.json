@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "next dev --turbopack",
         "build": "next build",
+        "analyze": "npx next experimental-analyze --output",
         "start": "next start",
         "lint": "eslint .",
         "type-check": "tsc --noEmit",
