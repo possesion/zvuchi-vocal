@@ -5,7 +5,7 @@ WORKDIR /app
 
 # Build dependencies for native modules compilation
 # @prisma/adapter-pg uses pg which is pure JS — no native deps needed
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ cairo-dev jpeg-dev pango-dev giflib-dev
 
 # Copy package files first for layer caching
 COPY package*.json ./
