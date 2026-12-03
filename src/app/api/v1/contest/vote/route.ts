@@ -10,7 +10,10 @@ const log = createModuleLogger('contest');
 
 export async function GET(): Promise<NextResponse<ApiResponse<ContestVoteStatus>>> {
     const session = await auth();
-    if (!session?.user?.id) {
+    const userId = Number(session?.user?.id);
+    
+    // Проверяем, что userId валидный (не NaN, не 0, не отрицательный)
+    if (!session?.user?.id || !Number.isInteger(userId) || userId <= 0) {
         return NextResponse.json({
             success: true,
             data: { hasVoted: false, contestantId: null },
@@ -18,13 +21,16 @@ export async function GET(): Promise<NextResponse<ApiResponse<ContestVoteStatus>
         });
     }
 
-    const status = await getVoteStatusByUserId(Number(session.user.id));
+    const status = await getVoteStatusByUserId(userId);
     return NextResponse.json({ success: true, data: status, timestamp: new Date() });
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<ContestVoteStatus>>> {
     const session = await auth();
-    if (!session?.user?.id) {
+    const userId = Number(session?.user?.id);
+    
+    // Проверяем, что userId валидный (не NaN, не 0, не отрицательный)
+    if (!session?.user?.id || !Number.isInteger(userId) || userId <= 0) {
         return NextResponse.json(
             { success: false, error: 'Unauthorized', timestamp: new Date() },
             { status: 401 }
@@ -48,8 +54,8 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<C
         );
     }
 
-    const { created } = await upsertContestVote(Number(session.user.id), contestantId);
-    log.info('Голос сохранён', { userId: session.user.id, contestantId, created });
+    const { created } = await upsertContestVote(userId, contestantId);
+    log.info('Голос сохранён', { userId, contestantId, created });
     revalidatePath('/contest');
     revalidatePath('/contest/result');
 

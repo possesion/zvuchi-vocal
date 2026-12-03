@@ -10,6 +10,12 @@ export function isAdmin(role: UserRole | undefined | null): boolean {
     return role === 'admin'
 }
 
+export enum ROLE {
+    admin='admin',
+    manager='manager',
+    client='client',
+};
+
 export const ROLE_LABELS: Record<UserRole, string> = {
     admin: 'Администратор',
     manager: 'Менеджер',

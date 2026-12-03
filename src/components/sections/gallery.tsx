@@ -2,7 +2,6 @@
 
 import { TouchEvent, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import Image from 'next/image'
 import { Dialog } from 'radix-ui'
 import { ChevronLeft, ChevronRight, ChevronsRight, Trash2 } from 'lucide-react'
 import 'react-image-gallery/styles/css/image-gallery.css'
@@ -121,18 +120,12 @@ export const Gallery = ({ isAuthorized = false }: { isAuthorized?: boolean }) =>
                                         aria-label={`Открыть изображение ${image.alt}`}
                                         onDragStart={(e) => e.preventDefault()}
                                     >
-                                        <Image
+                                        <img
                                             src={image.src}
                                             alt={image.alt}
-                                            fill
-                                            sizes="280px"
-                                            className="object-cover pointer-events-none"
+                                            className="w-full h-full object-cover pointer-events-none"
                                             draggable={false}
-                                            onDragStart={(e) => e.preventDefault()}
-                                            blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
-                                            placeholder="blur"
                                             loading={index < 6 ? 'eager' : 'lazy'}
-                                            quality={80}
                                         />
                                     </button>
                                 </Dialog.Trigger>
@@ -140,15 +133,12 @@ export const Gallery = ({ isAuthorized = false }: { isAuthorized?: boolean }) =>
                                     <Dialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
                                     <Dialog.Content className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 transform outline-none">
                                         <div className="relative max-h-[90vh] min-w-[380px] max-w-[90vw] md:min-w-[680px]">
-                                            <Image
+                                            <img
                                                 src={images[selectedIndex].src}
                                                 alt={images[selectedIndex].alt}
                                                 onTouchStart={(e) => handleTouchStart(e)}
                                                 onTouchMove={(e) => handleTouchMove(e)}
                                                 onTouchEnd={handleTouchEnd}
-                                                width={800}
-                                                height={600}
-                                                sizes="(max-width: 768px) 90vw, 80vw"
                                                 className="max-h-[80vh] max-w-full object-contain"
                                             />
                                             <Dialog.Close asChild>

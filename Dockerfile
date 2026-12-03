@@ -3,10 +3,9 @@ FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-# Build dependencies for:
-# - canvas/image processing (cairo, jpeg, pango, giflib)
-# - @prisma/adapter-pg uses pg which is pure JS — no native deps needed
-RUN apk add --no-cache python3 make g++ cairo-dev jpeg-dev pango-dev giflib-dev
+# Build dependencies for native modules compilation
+# @prisma/adapter-pg uses pg which is pure JS — no native deps needed
+RUN apk add --no-cache python3 make g++
 
 # Copy package files first for layer caching
 COPY package*.json ./
@@ -19,10 +18,6 @@ COPY . .
 
 # Copy Prisma schema and migrations
 COPY prisma ./prisma
-
-# Placeholder DATABASE_URL for Prisma Client generation at build time
-# Real value is injected at runtime via env_file in docker-compose
-ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder"
 
 # Generate Prisma Client
 RUN npx prisma generate
@@ -44,10 +39,7 @@ FROM node:24-alpine AS runner
 
 WORKDIR /app
 
-# Runtime dependencies only:
-# - canvas/image processing (cairo, jpeg, pango, giflib)
-# - pg driver is pure JS — no native deps needed
-RUN apk add --no-cache cairo jpeg pango giflib
+# No runtime dependencies needed (pg driver is pure JS)
 
 # Copy standalone server from builder
 COPY --from=builder /app/.next/standalone ./standalone

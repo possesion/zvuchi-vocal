@@ -15,6 +15,7 @@ export const QuizModalContent = ({ className }: QuizModalContentProps) => {
         step, totalSteps, quizAnswers, formData, isAgreed, offeraIsOpen,
         handleQuizAnswer, handleNext, handleBack, handleSubmit,
         handleValidate, handleChange, setIsAgreed, setOfferaIsOpen, canProceed,
+        isSubmitting,
     } = useQuiz();
 
     return (
@@ -194,10 +195,10 @@ export const QuizModalContent = ({ className }: QuizModalContentProps) => {
                             </div>
                             <button
                                 type="submit"
-                                disabled={!canProceed()}
+                                disabled={!canProceed() || isSubmitting}
                                 className="w-full cursor-pointer transform rounded-sm bg-linear-to-r from-brand to-brand-secondary px-6 py-3 font-bold text-white shadow-lg transition-all duration-200 hover:scale-105 hover:from-primary/90 hover:to-primary/70 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
                             >
-                                Получить скидку
+                                {isSubmitting ? 'Отправка...' : 'Получить скидку'}
                             </button>
                         </div>
                     </form>

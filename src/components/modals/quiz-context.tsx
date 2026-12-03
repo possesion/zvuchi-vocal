@@ -25,6 +25,7 @@ interface QuizContextValue {
     isAgreed: boolean;
     offeraIsOpen: boolean;
     isOpen: boolean;
+    isSubmitting: boolean;
     canProceed: () => boolean;
     handleOpen: () => void;
     handleClose: () => void;
@@ -53,6 +54,7 @@ export function QuizProvider({ children, onClose }: { children: ReactNode; onClo
     const [step, setStep] = useState(1);
     const [quizAnswers, setQuizAnswers] = useState<QuizAnswers>({ experience: '', genre: '', motivation: '' });
     const [offeraIsOpen, setOfferaIsOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { formData, isAgreed, setIsAgreed, handleChange, handleValidate, reset } = useContactForm();
 
@@ -77,6 +79,9 @@ export function QuizProvider({ children, onClose }: { children: ReactNode; onClo
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        
+        setIsSubmitting(true);
         try {
             const resolvedAnswers = {
                 experience: EXPERIENCE_OPTIONS.find((o) => o.value === quizAnswers.experience)?.label || '',
@@ -108,6 +113,8 @@ export function QuizProvider({ children, onClose }: { children: ReactNode; onClo
         } catch (error) {
             Sentry.captureException(error, { extra: { context: 'quiz-submit' } });
             notify('Произошла ошибка при отправке заявки. Попробуйте позже.', 'error');
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -124,7 +131,7 @@ export function QuizProvider({ children, onClose }: { children: ReactNode; onClo
     return (
         <QuizContext.Provider value={{
             step, totalSteps, quizAnswers, formData, isAgreed, offeraIsOpen,
-            isOpen, canProceed, handleOpen, handleClose, handleNext,
+            isOpen, isSubmitting, canProceed, handleOpen, handleClose, handleNext,
             handleBack, handleQuizAnswer, handleSubmit, handleValidate,
             handleChange, setIsAgreed, setOfferaIsOpen,
         }}>

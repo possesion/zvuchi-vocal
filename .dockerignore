@@ -18,10 +18,12 @@ data/
 # Version control
 .git
 .gitignore
+.github
 
 # IDE and OS
 .idea
 .vscode
+.kiro
 .DS_Store
 *.swp
 *.swo
@@ -30,15 +32,28 @@ data/
 coverage
 .nyc_output
 
+# Logs
+logs
+*.log
+
+# Temporary files
+tmp
+temp
+*.tmp
+
+# Git hooks (not needed in container)
+.husky
+
 # Docker files (not needed inside the image)
 Dockerfile
 docker-compose.yml
 .dockerignore
 
-# Misc
+# Documentation (root level only)
 README.md
 ARCHITECTURE.md
 ANALYTICS.md
 PAGES_STRUCTURE.md
-*.md
+DOCUMENTATION_INDEX.md
+AGENTS.md
 

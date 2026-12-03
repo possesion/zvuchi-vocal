@@ -21,6 +21,7 @@ import {
 } from './lib/oauth-sync'
 import { fetchGooglePhoneNumbers } from './lib/google-people'
 import { createAuthLogger } from './lib/auth-logger'
+import { ROLE } from './lib/roles'
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig,
@@ -127,7 +128,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     email: profile.default_email ?? profile.emails?.[0] ?? null,
                     image: avatarUrl,
                     phoneNumber: phone,
-                    role: 'client' as UserRole,
+                    role: ROLE.client,
                 }
             },
         }),
