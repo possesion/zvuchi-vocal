@@ -20,6 +20,9 @@ COPY . .
 COPY prisma ./prisma
 
 # Generate Prisma Client
+# DATABASE_URL is required by Prisma v7 config (placeholder is fine for generate)
+ARG DATABASE_URL
+ENV DATABASE_URL=$DATABASE_URL
 RUN npx prisma generate
 
 # Sentry source maps upload during `next build`.

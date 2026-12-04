@@ -73,8 +73,10 @@ jobs:
           tags: ${{ env.IMAGE_NAME }}:latest
           # Sentry source maps upload. Configure SENTRY_AUTH_TOKEN in
           # repository Settings → Secrets and variables → Actions.
+          # DATABASE_URL is required by Prisma generate (placeholder is fine).
           build-args: |
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
+            DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder
 
   deploy:
     name: Deploy to VPS
